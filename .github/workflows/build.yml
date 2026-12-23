@@ -26,29 +26,44 @@ jobs:
           yes | "$SDKMGR" --licenses >/dev/null 2>&1 || true
           "$SDKMGR" "platforms;android-36" "platform-tools" >/dev/null
           "$SDKMGR" "build-tools;35.0.0" "build-tools;36.0.0" >/dev/null || "$SDKMGR" "build-tools;35.0.0" >/dev/null
-      - name: Clone upstream at pinned commit + apply seamless patch
+      - name: Clone upstream at pinned commit + apply seamless patch (capture log)
         run: |
-          set -e
+          set +e
           git clone https://github.com/81199000/GuoDuo-Android.git /tmp/upstream
           git -C /tmp/upstream checkout bf1f57dc7a83f77445836f4331a647fd19831c0b
           base64 -d seamless.patch.gz.b64 | gunzip > /tmp/seamless.patch
-          git -C /tmp/upstream apply --verbose /tmp/seamless.patch
+          git -C /tmp/upstream apply --verbose /tmp/seamless.patch > /tmp/apply.log 2>&1
+          echo $? > /tmp/apply.code
+          cp /tmp/apply.log apply-result.txt
+          echo "apply code: $(cat /tmp/apply.code)"
       - name: Build debug APK
+        if: success()
         run: |
+          set -e
           cd /tmp/upstream
           chmod +x gradlew
           ./gradlew :app:assembleDebug --no-daemon --stacktrace > /tmp/build.log 2>&1
           code=$?
           if [ "$code" -ne 0 ]; then tail -c 12000 /tmp/build.log; exit "$code"; fi
       - name: Collect APK
+        if: success()
         run: |
           mkdir -p out
           cp /tmp/upstream/app/build/outputs/apk/debug/app-debug.apk out/GuoDuo-2.0.2-coexist-debug.apk
           sha256sum out/GuoDuo-2.0.2-coexist-debug.apk
           ls -la out
       - name: Create release
+        if: success()
         uses: softprops/action-gh-release@v2
         with:
           tag_name: coexist-2.0.2-${{ github.run_number }}
           name: GuoDuo 2.0.2 无感切集共存版 APK ${{ github.run_number }}
           files: out/GuoDuo-2.0.2-coexist-debug.apk
+      - name: Commit apply log
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apply-result.txt || true
+          git commit -m "chore: apply log" || true
+          git push origin HEAD:main || true
