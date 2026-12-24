@@ -1,6 +1,6 @@
 name: build
 
-# 上下滑仍弹封面修复：非当前页一律不画封面 + lastFrame 兜底 rebuild trigger: 2026-12-24 v2
+# 彻底移除切集封面 rebuild trigger: 2026-12-24 v3
 on:
   push:
     paths:
