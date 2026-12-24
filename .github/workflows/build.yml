@@ -1,5 +1,6 @@
 name: build
 
+# 手动下一集仍弹封面：加固冻帧桥（lastFrame 兜底 + 切集期间完全不画封面）rebuild trigger: 2026-12-23 v2
 on:
   push:
     paths:
