@@ -1,6 +1,6 @@
 name: build
 
-# 2.1.0 全路径无感切集 rebuild trigger: 2026-12-24
+# 上下滑仍弹封面修复：非当前页一律不画封面 + lastFrame 兜底 rebuild trigger: 2026-12-24 v2
 on:
   push:
     paths:
