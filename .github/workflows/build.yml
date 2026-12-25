@@ -1,6 +1,6 @@
 name: build
 
-# 2.2.0 全路径无感切集 rebuild trigger: 2026-12-24
+# 2.2.0 rebuild (plain patch) trigger: 2026-12-25
 on:
   push:
     paths:
@@ -32,8 +32,7 @@ jobs:
           set +e
           git clone https://github.com/81199000/GuoDuo-Android.git /tmp/upstream
           git -C /tmp/upstream checkout 80bb977a
-          base64 -d seamless.patch.gz.b64 | gunzip > /tmp/seamless.patch
-          git -C /tmp/upstream apply --verbose /tmp/seamless.patch > /tmp/apply.log 2>&1
+          git -C /tmp/upstream apply --verbose seamless.patch > /tmp/apply.log 2>&1
           echo $? > /tmp/apply.code
           cp /tmp/apply.log apply-result.txt
           echo "apply code: $(cat /tmp/apply.code)"
