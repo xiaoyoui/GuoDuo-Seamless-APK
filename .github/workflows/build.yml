@@ -1,6 +1,6 @@
 name: build
 
-# 2.2.0 rebuild (capture build log) trigger: 2026-12-25
+# 2.2.0 rebuild (capture build log, fixed path) trigger: 2026-12-25
 on:
   push:
     paths:
@@ -36,17 +36,15 @@ jobs:
           printf '\n' >> /tmp/upstream/seamless.patch
           git -C /tmp/upstream apply --verbose /tmp/upstream/seamless.patch > /tmp/apply.log 2>&1
           echo $? > /tmp/apply.code
-          cp /tmp/apply.log apply-result.txt
+          cp /tmp/apply.log "$GITHUB_WORKSPACE/apply-result.txt"
           echo "apply code: $(cat /tmp/apply.code)"
       - name: Build debug APK
         if: success()
         run: |
           set +e
-          cd /tmp/upstream
-          chmod +x gradlew
-          ./gradlew :app:assembleDebug --no-daemon --stacktrace > /tmp/build.log 2>&1
+          ( cd /tmp/upstream && chmod +x gradlew && ./gradlew :app:assembleDebug --no-daemon --stacktrace ) > /tmp/build.log 2>&1
           code=$?
-          if [ "$code" -ne 0 ]; then cp /tmp/build.log build-log.txt; fi
+          if [ "$code" -ne 0 ]; then cp /tmp/build.log "$GITHUB_WORKSPACE/build-log.txt"; fi
           exit "$code"
       - name: Collect APK
         if: success()
