@@ -1,0 +1,321 @@
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -16,7 +16,8 @@
+     compileSdk = 36
+ 
+     defaultConfig {
+-        applicationId = "me.rrmm.guoduo"
++        // 与上游正式版（me.rrmm.guoduo）不同包名，可同时安装共存
++        applicationId = "me.rrmm.guoduo.seamless"
+         minSdk = 26
+         targetSdk = 35
+         // -Pgd.versionCode=N 只给验更新流程用：出一个版本号更低的包，装上后看它能不能自己更新上来
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -1,3 +1,3 @@
+ <resources>
+-    <string name="app_name">果多</string>
++    <string name="app_name">果多·无感</string>
+ </resources>
+--- a/app/src/main/java/me/rrmm/guoduo/player/PlayerHolder.kt
++++ b/app/src/main/java/me/rrmm/guoduo/player/PlayerHolder.kt
+@@ -6,6 +6,8 @@
+ import androidx.compose.runtime.mutableLongStateOf
+ import androidx.compose.runtime.mutableStateOf
+ import androidx.compose.runtime.setValue
++import androidx.compose.ui.graphics.ImageBitmap
++import androidx.compose.ui.graphics.asImageBitmap
+ import androidx.media3.common.C
+ import androidx.media3.common.PlaybackException
+ import androidx.media3.common.Player
+@@ -22,6 +24,7 @@
+ import kotlinx.coroutines.launch
+ import me.rrmm.guoduo.data.Api
+ import me.rrmm.guoduo.data.PlayItem
++import me.rrmm.guoduo.data.PlaySource
+ import me.rrmm.guoduo.data.readable
+ 
+ /**
+@@ -88,6 +91,8 @@
+     private var warm = false
+     private var preloadJob: Job? = null
+     private var preloadKey: String? = null
++    /** 预加载时取到的播放地址：切过去起播直接复用，不用再取一次源 */
++    @Volatile private var preloadSource: PlaySource? = null
+     private var preloadWriter: androidx.media3.datasource.cache.CacheWriter? = null
+     private val appContext = context.applicationContext
+     private var wantPlay by mutableStateOf(true)
+@@ -160,8 +165,20 @@
+     }
+ 
+     private var videoView: android.view.TextureView? = null
++    /** 最近一次成功冻住的一帧：切集时就算当前画布还没接上，也能垫上它（不露封面） */
++    var lastFrame by mutableStateOf<ImageBitmap?>(null); private set
+     fun attachVideo(v: android.view.TextureView) { videoView = v; player.setVideoTextureView(v) }
+     fun detachVideo(v: android.view.TextureView) { if (videoView !== v) return; videoView = null; player.clearVideoTextureView(v) }
++    /** 把当前画面冻成一张图：切集时垫在画面上；顺手记到 lastFrame */
++    fun captureFrame(): ImageBitmap? {
++        if (!firstFrame) return null
++        val v = videoView ?: return null
++        return try {
++            val w = v.width; val h = v.height
++            if (w <= 0 || h <= 0) null else v.getBitmap(w, h)?.asImageBitmap()?.also { lastFrame = it }
++        } catch (_: Throwable) { null }
++    }
++
+     /** 听书的媒体会话撤掉后视频面会被清掉，重新挂回当前这块画布 */
+     fun reattachVideo() {
+         videoView?.let { player.clearVideoTextureView(it); player.setVideoTextureView(it) }
+@@ -214,6 +231,9 @@
+         }
+         // 同一集自动重试时接着定住，换到别的集才清
+         if (held?.to != item.key) held = null
++        val preloaded = preloadSource?.takeIf { preloadKey == item.key }
++        // 用掉的预加载地址清掉，免得同一集重载（换清晰度 / 重试）误用旧地址
++        if (preloadKey == item.key) { preloadKey = null; preloadSource = null } else cancelPreload()
+         saveProgress()
+         if (dropCache || preloadKey != item.key) cancelPreload()
+         loadJob?.cancel()
+@@ -228,7 +248,7 @@
+         positionMs = startMs; durationMs = 0L; definition = ""
+         loadJob = scope.launch {
+             try {
+-                val source = Api.source(item, web)
++                val source = preloaded ?: Api.source(item, web)
+                 this@PlayerHolder.source = source
+                 if (dropCache) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { MediaCache.drop(appContext, source.url) }
+                 MediaCache.markPlaying(source.url)
+@@ -303,6 +323,7 @@
+             val started = android.os.SystemClock.elapsedRealtime()
+             try {
+                 val source = Api.source(next)
++                if (preloadKey == next.key) preloadSource = source
+                 if (!MediaCache.preloadable(source.url)) return@launch
+                 MediaCache.markNext(source.url)
+                 if (MediaCache.cachedBytes(appContext, source.url) >= MediaCache.PRELOAD_BYTES) return@launch
+@@ -326,13 +347,14 @@
+         val item = current ?: return
+         if (endedFor === item) return
+         endedFor = item
++        lastFrame = captureFrame()
+         saveProgress(); onEnded?.invoke()
+     }
+ 
+     private fun cancelPreload() {
+         preloadWriter?.cancel()
+         preloadJob?.cancel()
+-        preloadJob = null; preloadWriter = null; preloadKey = null
++        preloadJob = null; preloadWriter = null; preloadKey = null; preloadSource = null
+     }
+ 
+     /** 正在出声，或正在加载、加载完就会出声（定时关闭到点时判断要不要停） */
+--- a/app/src/main/java/me/rrmm/guoduo/ui/MediaGestures.kt
++++ b/app/src/main/java/me/rrmm/guoduo/ui/MediaGestures.kt
+@@ -40,6 +40,8 @@
+     val onAdjustStart: ((left: Boolean) -> Unit)? = null,
+     val onAdjust: ((dy: Float, height: Float) -> Unit)? = null,
+     val onAdjustEnd: (() -> Unit)? = null,
++    /** 单指上下滑过阈值马上切集（true = 上滑下一集，false = 下滑上一集）；给了就不把事件留给外层翻页 */
++    val onVerticalSwipe: ((up: Boolean) -> Unit)? = null,
+     val onTwoSwipe: (Swipe) -> Unit,
+     val onPinch: ((fill: Boolean) -> Unit)? = null,
+     val onTwoDoubleTap: (() -> Unit)? = null,
+@@ -47,7 +49,7 @@
+     val onTwoFingers: ((Boolean) -> Unit)? = null,
+ )
+ 
+-private enum class Mode { Idle, Hold, Seek, Adjust, Two, Pass }
++private enum class Mode { Idle, Hold, Seek, Adjust, Vertical, Two, Pass }
+ 
+ private fun center(points: List<PointerInputChange>): Offset {
+     var x = 0f; var y = 0f
+@@ -84,6 +86,7 @@
+             var twoCenter = Offset.Zero
+             var twoSpan = 1f
+             var twoFired = false
++            var verticalFired = false
+             var ratio = 1f
+             var twoTravel = 0f
+             while (true) {
+@@ -99,7 +102,7 @@
+                     else if (event.changes.any { it.isConsumed }) mode = Mode.Pass
+                     break
+                 }
+-                if (pressed.size >= 2 && mode != Mode.Two && mode != Mode.Hold) {
++                if (pressed.size >= 2 && mode != Mode.Two && mode != Mode.Hold && mode != Mode.Vertical) {
+                     // 第二根手指落下：单指的快进 / 调节作废
+                     if (mode == Mode.Seek) g.onSeekEnd(true)
+                     if (mode == Mode.Adjust) g.onAdjustEnd?.invoke()
+@@ -121,6 +124,9 @@
+                                 mode = Mode.Adjust
+                                 g.onAdjustStart.invoke(down.position.x < size.width / 2f)
+                                 pressed.forEach { it.consume() }
++                            } else if (g.onVerticalSwipe != null) {
++                                mode = Mode.Vertical
++                                pressed.forEach { it.consume() }
+                             } else mode = Mode.Pass
+                         }
+                     }
+@@ -131,6 +137,14 @@
+                     }
+                     Mode.Seek -> { g.onSeek(p.x - down.position.x, size.width.toFloat()); pressed.forEach { it.consume() } }
+                     Mode.Adjust -> { g.onAdjust?.invoke(p.y - down.position.y, size.height.toFloat()); pressed.forEach { it.consume() } }
++                    Mode.Vertical -> {
++                        val dy = p.y - down.position.y
++                        if (!verticalFired && abs(dy) >= swipeMin) {
++                            verticalFired = true
++                            g.onVerticalSwipe?.invoke(dy < 0)
++                        }
++                        pressed.forEach { it.consume() }
++                    }
+                     Mode.Two -> {
+                         if (pressed.size >= 2) {
+                             val t = center(pressed) - twoCenter
+@@ -162,6 +176,7 @@
+                 Mode.Hold -> g.onHold(false)
+                 Mode.Seek -> g.onSeekEnd(false)
+                 Mode.Adjust -> g.onAdjustEnd?.invoke()
++                Mode.Vertical -> Unit
+                 Mode.Two -> if (!twoFired.also { g.onTwoFingers?.invoke(false) }) {
+                     when {
+                         ratio < 0.94f -> g.onPinch?.invoke(false)
+--- a/app/src/main/java/me/rrmm/guoduo/ui/PlayerScreen.kt
++++ b/app/src/main/java/me/rrmm/guoduo/ui/PlayerScreen.kt
+@@ -603,6 +603,26 @@
+     // 换季途中：播放器已经在放新一季的这一集，等列表换好、页码跳过去之前，翻页逻辑不许插手
+     var pendingKey by remember { mutableStateOf<String?>(null) }
+     var switching by remember { mutableStateOf(false) }
++    // 无感切集：冻住当前画面垫在最上层，瞬间翻页并立刻起播，等新一集出首帧再撤（全程不露封面）
++    var bridge by remember { mutableStateOf<ImageBitmap?>(null) }
++    var bridgeKey by remember { mutableStateOf<String?>(null) }
++    var bridgeFromKey by remember { mutableStateOf<String?>(null) }
++    /** 无感切到列表里的某一集：自动接下一集、上/下滑、选集面板、换季都走这里 */
++    fun jumpTo(index: Int) {
++        val target = itemsLatest.getOrNull(index) ?: return
++        if (holder.current?.key == target.key) {
++            if (pager.currentPage != index) scope.launch { pager.scrollToPage(index) }
++            return
++        }
++        val from = holder.current?.key
++        val frozen = holder.captureFrame() ?: bridge ?: holder.lastFrame
++        if (frozen != null) { bridgeFromKey = from; bridgeKey = target.key; bridge = frozen }
++        scope.launch {
++            if (holder.current?.key != target.key) holder.play(target)
++            val shown = itemsLatest.indexOfFirst { it.key == target.key }.let { if (it >= 0) it else index }
++            if (pager.currentPage != shown) pager.scrollToPage(shown)
++        }
++    }
+ 
+     /** 换到另一季。auto = 本季播完自动接（从第 1 集放）；手动选的接着上次看到的地方 */
+     suspend fun switchSeason(season: Repo.Season, auto: Boolean) {
+@@ -661,11 +681,8 @@
+                     Listen.autoAdvanced = true
+                     holder.play(target)
+                 } else {
+-                    // 自动接下一集：先让播放器换上（预加载过的几十毫秒就出画面），页码直接跳过去，
+-                    // 不走翻页动画——动画那半秒滑进来的是下一集的封面，看着像「跳一下封面」。
+-                    // 新画面出来之前定住上一集最后一帧，加载慢也不垫封面
+-                    holder.playNext(target)
+-                    pager.scrollToPage(next)
++                    // 自动接下一集：走无感切集（冻帧盖住 → 瞬间换播放器 + 翻页 → 等新集出首帧再撤），中间不露封面
++                    jumpTo(next)
+                 }
+             }
+         }
+@@ -804,11 +821,11 @@
+         when {
+             to < 0 -> ui.flash(if (series) "已经是第一集" else "已经是第一部")
+             to >= items.size -> ui.flash(if (series) "已经是最后一集" else "后面没有了")
+-            else -> scope.launch { pager.animateScrollToPage(to) }
++            else -> jumpTo(to)
+         }
+     }
+     val pick: (Int) -> Unit = { index ->
+-        if (series) scope.launch { pager.scrollToPage(index) } else item?.let { onPlayEpisode(it, index) }
++        if (series) jumpTo(index) else item?.let { onPlayEpisode(it, index) }
+     }
+ 
+     val pickSeason: (Repo.Season) -> Unit = { s -> ui.episodes = false; scope.launch { switchSeason(s, auto = false) } }
+@@ -816,7 +833,7 @@
+     // 选集：剧集页打开选集，推荐流里是「看全集」= 这部剧的详情（同 iOS openAllEpisodes）
+     val episodes: () -> Unit = { ui.more = false; if (series) ui.episodes = true else detail() }
+     val video: @Composable (Boolean) -> Unit = { console ->
+-        VideoArea(items, pager, ui, series, console, onBack, detail, episodes, topBar)
++        VideoArea(items, pager, ui, series, console, onBack, detail, episodes, bridge, topBar = topBar)
+     }
+     val commentsPane: @Composable () -> Unit = {
+         if (item != null) CommentPanel(item, holder.vid, fillsPane = true, atTop = !tabletop) { ui.comments = false }
+@@ -899,18 +916,25 @@
+ @Composable
+ private fun VideoArea(
+     items: List<PlayItem>, pager: PagerState, ui: PlayerUi, series: Boolean, console: Boolean,
+-    onBack: () -> Unit, onDetail: () -> Unit, onEpisodes: () -> Unit, topBar: (@Composable () -> Unit)?,
++    onBack: () -> Unit, onDetail: () -> Unit, onEpisodes: () -> Unit, bridge: ImageBitmap? = null, topBar: (@Composable () -> Unit)?,
+ ) {
+     val holder = ui.holder
+     val chrome = !console && !(ui.clean && !holder.userPaused)
+     Box(Modifier.fillMaxSize().background(Color.Black).clipToBounds()) {
+-        VerticalPager(state = pager, modifier = Modifier.fillMaxSize(), key = { items[it].key }, beyondViewportPageCount = 1, userScrollEnabled = !ui.twoFingers) { page ->
++        // 翻页不再跟手拖：集与集之间瞬间切换，避免拖动时把下一页封面滑出来
++        VerticalPager(state = pager, modifier = Modifier.fillMaxSize(), key = { items[it].key }, beyondViewportPageCount = 1, userScrollEnabled = false) { page ->
+             val item = items[page]
+             Box(Modifier.fillMaxSize()) {
+-                VideoPage(item, ui, console, onBack, onDetail, onEpisodes)
++                VideoPage(item, ui, console, onBack, onDetail, onEpisodes, bridge)
+                 AnimatedVisibility(chrome && (!ui.minimal || holder.userPaused), Modifier.then(SideSafe), enter = fadeIn(), exit = fadeOut()) { PageInfo(item, series) }
+             }
+         }
++        // 无感切集：把上一集最后一帧冻住垫在最上层；新一集出首帧前不露封面、不闪黑
++        if (bridge != null) Image(
++            bitmap = bridge, contentDescription = null,
++            modifier = Modifier.fillMaxSize().background(Color.Black),
++            contentScale = ContentScale.Fit,
++        )
+         AnimatedVisibility(chrome, Modifier.then(SideSafe), enter = fadeIn(), exit = fadeOut()) { PlayerChrome(ui, onEpisodes) }
+         if (topBar != null) AnimatedVisibility(chrome && !holder.boost, Modifier.align(Alignment.TopCenter).then(SideSafe), enter = fadeIn(), exit = fadeOut()) {
+             Box(Modifier.statusBarsPadding().padding(top = 3.dp)) { topBar() }
+@@ -941,12 +965,14 @@
+ 
+ /** 一屏：画面（只有当前这一屏接播放器）+ 中间的状态。 */
+ @Composable
+-private fun VideoPage(item: PlayItem, ui: PlayerUi, console: Boolean, onBack: () -> Unit, onDetail: () -> Unit, onEpisodes: () -> Unit) {
++private fun VideoPage(item: PlayItem, ui: PlayerUi, console: Boolean, onBack: () -> Unit, onDetail: () -> Unit, onEpisodes: () -> Unit, bridge: ImageBitmap? = null, onNext: () -> Unit = {}, onPrevious: () -> Unit = {}) {
+     val holder = ui.holder
+     val isCurrent = holder.current?.key == item.key
+     val back by rememberUpdatedState(onBack)
+     val detail by rememberUpdatedState(onDetail)
+     val episodes by rememberUpdatedState(onEpisodes)
++    val nextEp by rememberUpdatedState(onNext)
++    val prevEp by rememberUpdatedState(onPrevious)
+     BoxWithConstraints(
+         Modifier.fillMaxSize().background(Color.Black).clipToBounds().then(
+             // 桌面姿态手都放在下半屏的触控板上，画面不接手势，只留上下滑翻页
+@@ -959,6 +985,8 @@
+                     onSeekStart = { ui.seekStart() },
+                     onSeek = { dx, width -> ui.seekBy(dx, width) },
+                     onSeekEnd = { ui.seekEnd(it) },
++                    // 单指上 / 下滑：越过阈值就直接无感切下一集 / 上一集（不把下一页封面拖出来）
++                    onVerticalSwipe = { up -> if (up) nextEp() else prevEp() },
+                     onTwoSwipe = {
+                         when (it) {
+                             Swipe.Left -> detail(); Swipe.Right -> back()
+@@ -986,15 +1014,15 @@
+                 modifier = Modifier.requiredSize(w, h),
+             )
+         }
+-        // 首帧出来之前垫封面，不闪黑。正在播的这一屏等 0.4 秒还没出画面才垫：预加载命中几十毫秒就出画面，不必闪一下封面
+-        var slow by remember(item.key, isCurrent) { mutableStateOf(!isCurrent) }
+-        if (isCurrent) LaunchedEffect(item.key) { delay(400); slow = true }
++        // 首帧出来之前一律黑屏（不画封面）：正在播的这一屏等 0.6 秒还没出画面也只显示转圈
++        var slow by remember(item.key, isCurrent) { mutableStateOf(false) }
++        if (isCurrent) LaunchedEffect(item.key) { delay(600); slow = true }
+         // 自动接下一集：换集前后两屏都盖上一集最后一帧，页码跳过去的那一下也看不到封面
+         val held = holder.held?.takeIf { it.from == item.key || it.to == item.key }
+         if (held != null) {
+             val (w, h) = videoSize(held.aspect, ui.fill, maxWidth, maxHeight)
+             Image(remember(held) { held.image.asImageBitmap() }, contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.requiredSize(w, h))
+-        } else if (!isCurrent || (!holder.firstFrame && slow)) Cover(item.cover, Modifier.fillMaxSize(), requestWidthPx = 720, scale = ContentScale.Fit)
++        }
+         // 桌面姿态选了「触控板」：弹幕改画在下半屏（ConsolePane），上半屏不再重复画
+         if (isCurrent && DanmakuPrefs.on && !Pip.active && !(console && DanmakuPrefs.inConsole)) DanmakuLayer(holder, item, fullPane = console)
+         if (isCurrent) {
