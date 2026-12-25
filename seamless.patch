@@ -181,7 +181,15 @@
                          ratio < 0.94f -> g.onPinch?.invoke(false)
 --- a/app/src/main/java/me/rrmm/guoduo/ui/PlayerScreen.kt
 +++ b/app/src/main/java/me/rrmm/guoduo/ui/PlayerScreen.kt
-@@ -603,6 +603,26 @@
+@@ -80,6 +80,7 @@
+ import androidx.compose.foundation.clickable
+ import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.graphics.asImageBitmap
++import androidx.compose.ui.graphics.ImageBitmap
+ import androidx.compose.ui.platform.LocalConfiguration
+ import androidx.compose.ui.layout.ContentScale
+ import androidx.compose.ui.platform.LocalContext
+@@ -603,6 +604,26 @@
      // 换季途中：播放器已经在放新一季的这一集，等列表换好、页码跳过去之前，翻页逻辑不许插手
      var pendingKey by remember { mutableStateOf<String?>(null) }
      var switching by remember { mutableStateOf(false) }
@@ -208,7 +216,7 @@
  
      /** 换到另一季。auto = 本季播完自动接（从第 1 集放）；手动选的接着上次看到的地方 */
      suspend fun switchSeason(season: Repo.Season, auto: Boolean) {
-@@ -661,11 +681,8 @@
+@@ -661,11 +682,8 @@
                      Listen.autoAdvanced = true
                      holder.play(target)
                  } else {
@@ -222,7 +230,7 @@
                  }
              }
          }
-@@ -804,11 +821,11 @@
+@@ -804,11 +822,11 @@
          when {
              to < 0 -> ui.flash(if (series) "已经是第一集" else "已经是第一部")
              to >= items.size -> ui.flash(if (series) "已经是最后一集" else "后面没有了")
@@ -236,7 +244,7 @@
      }
  
      val pickSeason: (Repo.Season) -> Unit = { s -> ui.episodes = false; scope.launch { switchSeason(s, auto = false) } }
-@@ -816,7 +833,7 @@
+@@ -816,7 +834,7 @@
      // 选集：剧集页打开选集，推荐流里是「看全集」= 这部剧的详情（同 iOS openAllEpisodes）
      val episodes: () -> Unit = { ui.more = false; if (series) ui.episodes = true else detail() }
      val video: @Composable (Boolean) -> Unit = { console ->
@@ -245,7 +253,7 @@
      }
      val commentsPane: @Composable () -> Unit = {
          if (item != null) CommentPanel(item, holder.vid, fillsPane = true, atTop = !tabletop) { ui.comments = false }
-@@ -899,18 +916,25 @@
+@@ -899,18 +917,25 @@
  @Composable
  private fun VideoArea(
      items: List<PlayItem>, pager: PagerState, ui: PlayerUi, series: Boolean, console: Boolean,
@@ -274,7 +282,7 @@
          AnimatedVisibility(chrome, Modifier.then(SideSafe), enter = fadeIn(), exit = fadeOut()) { PlayerChrome(ui, onEpisodes) }
          if (topBar != null) AnimatedVisibility(chrome && !holder.boost, Modifier.align(Alignment.TopCenter).then(SideSafe), enter = fadeIn(), exit = fadeOut()) {
              Box(Modifier.statusBarsPadding().padding(top = 3.dp)) { topBar() }
-@@ -941,12 +965,14 @@
+@@ -941,12 +966,14 @@
  
  /** 一屏：画面（只有当前这一屏接播放器）+ 中间的状态。 */
  @Composable
@@ -290,7 +298,7 @@
      BoxWithConstraints(
          Modifier.fillMaxSize().background(Color.Black).clipToBounds().then(
              // 桌面姿态手都放在下半屏的触控板上，画面不接手势，只留上下滑翻页
-@@ -959,6 +985,8 @@
+@@ -959,6 +986,8 @@
                      onSeekStart = { ui.seekStart() },
                      onSeek = { dx, width -> ui.seekBy(dx, width) },
                      onSeekEnd = { ui.seekEnd(it) },
@@ -299,7 +307,7 @@
                      onTwoSwipe = {
                          when (it) {
                              Swipe.Left -> detail(); Swipe.Right -> back()
-@@ -986,15 +1014,15 @@
+@@ -986,15 +1015,15 @@
                  modifier = Modifier.requiredSize(w, h),
              )
          }
