@@ -1,6 +1,6 @@
 name: build
 
-# 2.2.0 rebuild (append newline fix) trigger: 2026-12-25
+# 2.2.0 rebuild (capture build log) trigger: 2026-12-25
 on:
   push:
     paths:
@@ -41,12 +41,13 @@ jobs:
       - name: Build debug APK
         if: success()
         run: |
-          set -e
+          set +e
           cd /tmp/upstream
           chmod +x gradlew
           ./gradlew :app:assembleDebug --no-daemon --stacktrace > /tmp/build.log 2>&1
           code=$?
-          if [ "$code" -ne 0 ]; then tail -c 12000 /tmp/build.log; exit "$code"; fi
+          if [ "$code" -ne 0 ]; then cp /tmp/build.log build-log.txt; fi
+          exit "$code"
       - name: Collect APK
         if: success()
         run: |
@@ -61,11 +62,11 @@ jobs:
           tag_name: coexist-2.2.0-${{ github.run_number }}
           name: GuoDuo 2.2.0 无感切集共存版 APK ${{ github.run_number }}
           files: out/GuoDuo-2.2.0-coexist-debug.apk
-      - name: Commit apply log
+      - name: Commit logs
         if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add apply-result.txt || true
-          git commit -m "chore: apply log" || true
+          git add apply-result.txt build-log.txt 2>/dev/null || true
+          git commit -m "chore: logs" || true
           git push origin HEAD:main || true
