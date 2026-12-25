@@ -1,6 +1,6 @@
 name: build
 
-# 2.2.0 rebuild (capture build log, fixed path) trigger: 2026-12-25
+# 2.2.0 rebuild (ImageBitmap import fixed) trigger: 2026-12-25
 on:
   push:
     paths:
