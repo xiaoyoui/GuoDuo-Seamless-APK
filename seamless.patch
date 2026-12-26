@@ -312,9 +312,9 @@
                  modifier = Modifier.requiredSize(w, h),
              )
          }
--        // 首帧出来之前一律黑屏（不画封面）：正在播的这一屏等 0.6 秒还没出画面也只显示转圈
--        var slow by remember(item.key, isCurrent) { mutableStateOf(false) }
--        if (isCurrent) LaunchedEffect(item.key) { delay(600); slow = true }
+-        // 首帧出来之前垫封面，不闪黑。正在播的这一屏等 0.4 秒还没出画面才垫：预加载命中几十毫秒就出画面，不必闪一下封面
+-        var slow by remember(item.key, isCurrent) { mutableStateOf(!isCurrent) }
+-        if (isCurrent) LaunchedEffect(item.key) { delay(400); slow = true }
 +        // 首帧出来之前一律黑屏（不画封面）：正在播的这一屏等 0.6 秒还没出画面也只显示转圈
 +        var slow by remember(item.key, isCurrent) { mutableStateOf(false) }
 +        if (isCurrent) LaunchedEffect(item.key) { delay(600); slow = true }
