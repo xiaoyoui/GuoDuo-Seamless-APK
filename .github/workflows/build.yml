@@ -1,6 +1,6 @@
 name: build
 
-# 2.2.0 rebuild (fixed brace) trigger: 2026-12-26
+# 2.2.0 rebuild (held public fix) trigger: 2026-12-26
 on:
   push:
     paths:
@@ -27,13 +27,14 @@ jobs:
           yes | "$SDKMGR" --licenses >/dev/null 2>&1 || true
           "$SDKMGR" "platforms;android-36" "platform-tools" >/dev/null
           "$SDKMGR" "build-tools;35.0.0" "build-tools;36.0.0" >/dev/null || "$SDKMGR" "build-tools;35.0.0" >/dev/null
-      - name: Clone upstream + overlay patched files + patch PlayerScreen
+      - name: Clone upstream + overlay patched files + patch PlayerScreen + held public
         run: |
           set +e
           git clone https://github.com/81199000/GuoDuo-Android.git /tmp/upstream
           git -C /tmp/upstream checkout 80bb977ab1f103a290250e2f3bf747aa96484aa5
           cp -r "$GITHUB_WORKSPACE/patched/." /tmp/upstream/
           python3 "$GITHUB_WORKSPACE/apply_player.py"
+          python3 "$GITHUB_WORKSPACE/fix_holder.py"
       - name: Build debug APK
         if: success()
         run: |
