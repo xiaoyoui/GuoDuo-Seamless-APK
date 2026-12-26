@@ -1,6 +1,6 @@
 name: build
 
-# 2.2.0 rebuild (held public fix) trigger: 2026-12-26
+# 2.2.0 rebuild (fixed debug keystore via cache) trigger: 2026-12-26
 on:
   push:
     paths:
@@ -19,6 +19,19 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      # 固定 debug keystore：缓存 ~/.android/debug.keystore，保证多次构建签名一致，可直接覆盖安装
+      - name: Restore debug keystore
+        id: ks
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: guoduo-debug-keystore-v1
+      - name: Ensure debug keystore exists
+        run: |
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            mkdir -p "$HOME/.android"
+            keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
       - name: Android SDK packages
         run: |
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
