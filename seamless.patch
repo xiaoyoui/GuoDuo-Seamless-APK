@@ -249,16 +249,17 @@
      val episodes: () -> Unit = { ui.more = false; if (series) ui.episodes = true else detail() }
      val video: @Composable (Boolean) -> Unit = { console ->
 -        VideoArea(items, pager, ui, series, console, onBack, detail, episodes, topBar)
-+        VideoArea(items, pager, ui, series, console, onBack, detail, episodes, bridge, topBar = topBar)
++        VideoArea(items, pager, ui, series, console, onBack, detail, episodes, bridge, topBar = topBar, onNext = { step(1) }, onPrevious = { step(-1) })
      }
      val commentsPane: @Composable () -> Unit = {
          if (item != null) CommentPanel(item, holder.vid, fillsPane = true, atTop = !tabletop) { ui.comments = false }
-@@ -899,18 +917,25 @@
+@@ -899,18 +917,26 @@
  @Composable
  private fun VideoArea(
      items: List<PlayItem>, pager: PagerState, ui: PlayerUi, series: Boolean, console: Boolean,
 -    onBack: () -> Unit, onDetail: () -> Unit, onEpisodes: () -> Unit, topBar: (@Composable () -> Unit)?,
 +    onBack: () -> Unit, onDetail: () -> Unit, onEpisodes: () -> Unit, bridge: ImageBitmap? = null, topBar: (@Composable () -> Unit)?,
++    onNext: () -> Unit = {}, onPrevious: () -> Unit = {},
  ) {
      val holder = ui.holder
      val chrome = !console && !(ui.clean && !holder.userPaused)
@@ -269,7 +270,7 @@
              val item = items[page]
              Box(Modifier.fillMaxSize()) {
 -                VideoPage(item, ui, console, onBack, onDetail, onEpisodes)
-+                VideoPage(item, ui, console, onBack, onDetail, onEpisodes, bridge)
++                VideoPage(item, ui, console, onBack, onDetail, onEpisodes, bridge, onNext, onPrevious)
                  AnimatedVisibility(chrome && (!ui.minimal || holder.userPaused), Modifier.then(SideSafe), enter = fadeIn(), exit = fadeOut()) { PageInfo(item, series) }
              }
          }
@@ -282,7 +283,7 @@
          AnimatedVisibility(chrome, Modifier.then(SideSafe), enter = fadeIn(), exit = fadeOut()) { PlayerChrome(ui, onEpisodes) }
          if (topBar != null) AnimatedVisibility(chrome && !holder.boost, Modifier.align(Alignment.TopCenter).then(SideSafe), enter = fadeIn(), exit = fadeOut()) {
              Box(Modifier.statusBarsPadding().padding(top = 3.dp)) { topBar() }
-@@ -941,12 +966,14 @@
+@@ -941,12 +967,14 @@
  
  /** 一屏：画面（只有当前这一屏接播放器）+ 中间的状态。 */
  @Composable
@@ -298,7 +299,7 @@
      BoxWithConstraints(
          Modifier.fillMaxSize().background(Color.Black).clipToBounds().then(
              // 桌面姿态手都放在下半屏的触控板上，画面不接手势，只留上下滑翻页
-@@ -959,6 +986,8 @@
+@@ -959,6 +987,8 @@
                      onSeekStart = { ui.seekStart() },
                      onSeek = { dx, width -> ui.seekBy(dx, width) },
                      onSeekEnd = { ui.seekEnd(it) },
@@ -307,13 +308,13 @@
                      onTwoSwipe = {
                          when (it) {
                              Swipe.Left -> detail(); Swipe.Right -> back()
-@@ -986,15 +1015,15 @@
+@@ -986,15 +1016,15 @@
                  modifier = Modifier.requiredSize(w, h),
              )
          }
--        // 首帧出来之前垫封面，不闪黑。正在播的这一屏等 0.4 秒还没出画面才垫：预加载命中几十毫秒就出画面，不必闪一下封面
--        var slow by remember(item.key, isCurrent) { mutableStateOf(!isCurrent) }
--        if (isCurrent) LaunchedEffect(item.key) { delay(400); slow = true }
+-        // 首帧出来之前一律黑屏（不画封面）：正在播的这一屏等 0.6 秒还没出画面也只显示转圈
+-        var slow by remember(item.key, isCurrent) { mutableStateOf(false) }
+-        if (isCurrent) LaunchedEffect(item.key) { delay(600); slow = true }
 +        // 首帧出来之前一律黑屏（不画封面）：正在播的这一屏等 0.6 秒还没出画面也只显示转圈
 +        var slow by remember(item.key, isCurrent) { mutableStateOf(false) }
 +        if (isCurrent) LaunchedEffect(item.key) { delay(600); slow = true }
