@@ -19,13 +19,14 @@
  </resources>
 --- a/app/src/main/java/me/rrmm/guoduo/player/PlayerHolder.kt
 +++ b/app/src/main/java/me/rrmm/guoduo/player/PlayerHolder.kt
-@@ -6,6 +6,7 @@
- import androidx.compose.runtime.mutableLongStateOf
- import androidx.compose.runtime.mutableStateOf
- import androidx.compose.runtime.setValue
-+import androidx.media3.common.C
- import androidx.media3.common.PlaybackException
- import androidx.media3.common.Player
+@@ -22,6 +22,7 @@
+ import kotlinx.coroutines.launch
+ import me.rrmm.guoduo.data.Api
+ import me.rrmm.guoduo.data.PlayItem
++import me.rrmm.guoduo.data.PlaySource
+ import me.rrmm.guoduo.data.readable
+ 
+ /**
 @@ -88,6 +89,8 @@
      private var warm = false
      private var preloadJob: Job? = null
@@ -35,10 +36,10 @@
      private var preloadWriter: androidx.media3.datasource.cache.CacheWriter? = null
      private val appContext = context.applicationContext
      private var wantPlay by mutableStateOf(true)
-@@ -160,8 +163,13 @@
-     }
- 
+@@ -162,6 +165,16 @@
      private var videoView: android.view.TextureView? = null
+     fun attachVideo(v: android.view.TextureView) { videoView = v; player.setVideoTextureView(v) }
+     fun detachVideo(v: android.view.TextureView) { if (videoView !== v) return; videoView = null; player.clearVideoTextureView(v) }
 +    /** 切集时把当前画面冻成一张位图，垫给新页（不露封面）；由 HeldFrame + dropHeldSoon 管理 */
 +    fun captureHeldFrame(): android.graphics.Bitmap? {
 +        if (!firstFrame) return null
@@ -48,9 +49,11 @@
 +            if (w <= 0 || h <= 0) null else v.getBitmap(w, h)
 +        } catch (_: Throwable) { null }
 +    }
-     fun attachVideo(v: android.view.TextureView) { videoView = v; player.setVideoTextureView(v) }
-     fun detachVideo(v: android.view.TextureView) { if (videoView !== v) return; videoView = null; player.clearVideoTextureView(v) }
-@@ -214,6 +222,9 @@
++
+     /** 听书的媒体会话撤掉后视频面会被清掉，重新挂回当前这块画布 */
+     fun reattachVideo() {
+         videoView?.let { player.clearVideoTextureView(it); player.setVideoTextureView(it) }
+@@ -214,6 +227,9 @@
          }
          // 同一集自动重试时接着定住，换到别的集才清
          if (held?.to != item.key) held = null
@@ -60,7 +63,7 @@
          saveProgress()
          if (dropCache || preloadKey != item.key) cancelPreload()
          loadJob?.cancel()
-@@ -228,7 +237,7 @@
+@@ -228,7 +244,7 @@
          positionMs = startMs; durationMs = 0L; definition = ""
          loadJob = scope.launch {
              try {
@@ -69,7 +72,7 @@
                  this@PlayerHolder.source = source
                  if (dropCache) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { MediaCache.drop(appContext, source.url) }
                  MediaCache.markPlaying(source.url)
-@@ -303,6 +312,7 @@
+@@ -303,6 +319,7 @@
              val started = android.os.SystemClock.elapsedRealtime()
              try {
                  val source = Api.source(next)
@@ -77,14 +80,7 @@
                  if (!MediaCache.preloadable(source.url)) return@launch
                  MediaCache.markNext(source.url)
                  if (MediaCache.cachedBytes(appContext, source.url) >= MediaCache.PRELOAD_BYTES) return@launch
-@@ -326,6 +335,7 @@
-         val item = current ?: return
-         if (endedFor === item) return
-         endedFor = item
-+        lastFrame = captureFrame()
-         saveProgress(); onEnded?.invoke()
-     }
- 
+@@ -332,7 +349,7 @@
      private fun cancelPreload() {
          preloadWriter?.cancel()
          preloadJob?.cancel()
@@ -165,14 +161,14 @@
                          ratio < 0.94f -> g.onPinch?.invoke(false)
 --- a/app/src/main/java/me/rrmm/guoduo/ui/PlayerScreen.kt
 +++ b/app/src/main/java/me/rrmm/guoduo/ui/PlayerScreen.kt
-@@ -603,6 +604,25 @@
+@@ -603,6 +603,23 @@
      // 换季途中：播放器已经在放新一季的这一集，等列表换好、页码跳过去之前，翻页逻辑不许插手
      var pendingKey by remember { mutableStateOf<String?>(null) }
      var switching by remember { mutableStateOf(false) }
 +    /** 无感切到列表里的某一集：自动接下一集、上/下滑、选集面板、换季都走这里 */
 +    fun jumpTo(index: Int) {
 +        val target = itemsLatest.getOrNull(index) ?: return
-+        if ( holder.current?.key == target.key) {
++        if (holder.current?.key == target.key) {
 +            if (pager.currentPage != index) scope.launch { pager.scrollToPage(index) }
 +            return
 +        }
@@ -188,14 +184,22 @@
 +    }
  
      /** 换到另一季。auto = 本季播完自动接（从第 1 集放）；手动选的接着上次看到的地方 */
-     suspend fun switchSeason(season: Repo.Season, auto: Boolean) else {
+     suspend fun switchSeason(season: Repo.Season, auto: Boolean) {
+@@ -661,11 +678,8 @@
+                     Listen.autoAdvanced = true
+                     holder.play(target)
+                 } else {
+-                    // 自动接下一集：先让播放器换上（预加载过的几十毫秒就出画面），页码直接跳过去，
+-                    // 不走翻页动画——动画那半秒滑进来的是下一集的封面，看着像「跳一下封面」。
+-                    // 新画面出来之前定住上一集最后一帧，加载慢也不垫封面
 -                    holder.playNext(target)
 -                    pager.scrollToPage(next)
++                    // 自动接下一集：走无感切集（冻帧盖住 → 瞬间换播放器 + 翻页 → 等新集出首帧再撤），中间不露封面
 +                    jumpTo(next)
                  }
              }
          }
-@@ -804,11 +822,11 @@
+@@ -804,11 +818,11 @@
          when {
              to < 0 -> ui.flash(if (series) "已经是第一集" else "已经是第一部")
              to >= items.size -> ui.flash(if (series) "已经是最后一集" else "后面没有了")
@@ -208,7 +212,8 @@
 +        if (series) jumpTo(index) else item?.let { onPlayEpisode(it, index) }
      }
  
-     val pickSeason: (Repo.Season) -> Unit = { s -> ui.ep6,7 +834,7 @@
+     val pickSeason: (Repo.Season) -> Unit = { s -> ui.episodes = false; scope.launch { switchSeason(s, auto = false) } }
+@@ -816,7 +830,7 @@
      // 选集：剧集页打开选集，推荐流里是「看全集」= 这部剧的详情（同 iOS openAllEpisodes）
      val episodes: () -> Unit = { ui.more = false; if (series) ui.episodes = true else detail() }
      val video: @Composable (Boolean) -> Unit = { console ->
@@ -217,12 +222,10 @@
      }
      val commentsPane: @Composable () -> Unit = {
          if (item != null) CommentPanel(item, holder.vid, fillsPane = true, atTop = !tabletop) { ui.comments = false }
-@@ -899,18 +917,22 @@
- @Composable
+@@ -900,17 +914,20 @@
  private fun VideoArea(
      items: List<PlayItem>, pager: PagerState, ui: PlayerUi, series: Boolean, console: Boolean,
--    onBack: () -> Unit, onDetail: () -> Unit, onEpisodes: () -> Unit, topBar: (@Composable () -> Unit)?,
-+    onBack: () -> Unit, onDetail: () -> Unit, onEpisodes: () -> Unit, topBar: (@Composable () -> Unit)?,
+     onBack: () -> Unit, onDetail: () -> Unit, onEpisodes: () -> Unit, topBar: (@Composable () -> Unit)?,
 +    onNext: () -> Unit = {}, onPrevious: () -> Unit = {},
  ) {
      val holder = ui.holder
@@ -241,7 +244,7 @@
          AnimatedVisibility(chrome, Modifier.then(SideSafe), enter = fadeIn(), exit = fadeOut()) { PlayerChrome(ui, onEpisodes) }
          if (topBar != null) AnimatedVisibility(chrome && !holder.boost, Modifier.align(Alignment.TopCenter).then(SideSafe), enter = fadeIn(), exit = fadeOut()) {
              Box(Modifier.statusBarsPadding().padding(top = 3.dp)) { topBar() }
-@@ -941,12 +967,14 @@
+@@ -941,12 +958,14 @@
  
  /** 一屏：画面（只有当前这一屏接播放器）+ 中间的状态。 */
  @Composable
@@ -257,7 +260,7 @@
      BoxWithConstraints(
          Modifier.fillMaxSize().background(Color.Black).clipToBounds().then(
              // 桌面姿态手都放在下半屏的触控板上，画面不接手势，只留上下滑翻页
-@@ -959,6 +987,8 @@
+@@ -959,6 +978,8 @@
                      onSeekStart = { ui.seekStart() },
                      onSeek = { dx, width -> ui.seekBy(dx, width) },
                      onSeekEnd = { ui.seekEnd(it) },
@@ -266,7 +269,7 @@
                      onTwoSwipe = {
                          when (it) {
                              Swipe.Left -> detail(); Swipe.Right -> back()
-@@ -986,15 +1014,15 @@
+@@ -986,15 +1007,15 @@
                  modifier = Modifier.requiredSize(w, h),
              )
          }
