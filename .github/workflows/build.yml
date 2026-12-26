@@ -1,6 +1,6 @@
 name: build
 
-# 2.2.0 rebuild (copy patched files + apply_player.py) trigger: 2026-12-26
+# 2.2.0 rebuild (fixed brace) trigger: 2026-12-26
 on:
   push:
     paths:
@@ -31,7 +31,7 @@ jobs:
         run: |
           set +e
           git clone https://github.com/81199000/GuoDuo-Android.git /tmp/upstream
-          git -C /tmp/upstream checkout 80bb977a
+          git -C /tmp/upstream checkout 80bb977ab1f103a290250e2f3bf747aa96484aa5
           cp -r "$GITHUB_WORKSPACE/patched/." /tmp/upstream/
           python3 "$GITHUB_WORKSPACE/apply_player.py"
       - name: Build debug APK
