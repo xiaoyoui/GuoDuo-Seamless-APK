@@ -1,6 +1,6 @@
 name: build
 
-# 2.2.0 rebuild (held-based rewrite) trigger: 2026-12-26
+# 2.2.0 rebuild (copy patched files + apply_player.py) trigger: 2026-12-26
 on:
   push:
     paths:
@@ -27,17 +27,13 @@ jobs:
           yes | "$SDKMGR" --licenses >/dev/null 2>&1 || true
           "$SDKMGR" "platforms;android-36" "platform-tools" >/dev/null
           "$SDKMGR" "build-tools;35.0.0" "build-tools;36.0.0" >/dev/null || "$SDKMGR" "build-tools;35.0.0" >/dev/null
-      - name: Clone upstream at pinned commit + apply seamless patch (capture log)
+      - name: Clone upstream + overlay patched files + patch PlayerScreen
         run: |
           set +e
           git clone https://github.com/81199000/GuoDuo-Android.git /tmp/upstream
           git -C /tmp/upstream checkout 80bb977a
-          cp "$GITHUB_WORKSPACE/seamless.patch" /tmp/upstream/seamless.patch
-          printf '\n' >> /tmp/upstream/seamless.patch
-          git -C /tmp/upstream apply --verbose /tmp/upstream/seamless.patch > /tmp/apply.log 2>&1
-          echo $? > /tmp/apply.code
-          cp /tmp/apply.log "$GITHUB_WORKSPACE/apply-result.txt"
-          echo "apply code: $(cat /tmp/apply.code)"
+          cp -r "$GITHUB_WORKSPACE/patched/." /tmp/upstream/
+          python3 "$GITHUB_WORKSPACE/apply_player.py"
       - name: Build debug APK
         if: success()
         run: |
@@ -60,11 +56,11 @@ jobs:
           tag_name: coexist-2.2.0-${{ github.run_number }}
           name: GuoDuo 2.2.0 无感切集共存版 APK ${{ github.run_number }}
           files: out/GuoDuo-2.2.0-coexist-debug.apk
-      - name: Commit logs
+      - name: Commit build log
         if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add apply-result.txt build-log.txt 2>/dev/null || true
-          git commit -m "chore: logs" || true
+          git add build-log.txt 2>/dev/null || true
+          git commit -m "chore: build log" || true
           git push origin HEAD:main || true
