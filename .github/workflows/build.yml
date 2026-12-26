@@ -1,6 +1,6 @@
 name: build
 
-# 2.2.0 rebuild (swipe onNext/onPrevious restored) trigger: 2026-12-25
+# 2.2.0 rebuild (held-based rewrite) trigger: 2026-12-26
 on:
   push:
     paths:
