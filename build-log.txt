@@ -15,133 +15,51 @@ For more details see https://docs.gradle.org/8.14/release-notes.html
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
 Daemon will be stopped at the end of the build 
 Calculating task graph as no cached configuration is available for tasks: :app:assembleDebug
-> Task :app:preBuild UP-TO-DATE
 > Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
 > Task :app:preDebugBuild UP-TO-DATE
 > Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
-> Task :app:createDebugCompatibleScreenManifests
 > Task :app:generateDebugResValues
+> Task :app:createDebugCompatibleScreenManifests
 > Task :app:generateDebugBuildConfig
-> Task :app:generateDebugResources
 > Task :app:extractDeepLinksDebug
-> Task :app:packageDebugResources
-> Task :app:parseDebugLocalResources
+> Task :app:generateDebugResources
 > Task :app:mapDebugSourceSetPaths
 > Task :app:checkDebugAarMetadata
 > Task :app:javaPreCompileDebug
 > Task :app:mergeDebugShaders
-> Task :app:desugarDebugFileDependencies
 > Task :app:compileDebugShaders NO-SOURCE
 > Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
 
 > Task :app:processDebugMainManifest
 /tmp/upstream/app/src/main/AndroidManifest.xml:20:9-41 Warning:
 	android:extractNativeLibs should not be specified in this source AndroidManifest.xml file. See https://d.android.com/guide/topics/manifest/application-element#extractNativeLibs for more information.
 The AGP Upgrade Assistant can remove the attribute from the AndroidManifest.xml file and update the build file accordingly. See https://d.android.com/studio/build/agp-upgrade-assistant for more information.
 
+> Task :app:compressDebugAssets
+> Task :app:desugarDebugFileDependencies
 > Task :app:processDebugManifest
+> Task :app:packageDebugResources
 > Task :app:processDebugManifestForPackage
 > Task :app:mergeDebugJniLibFolders
-> Task :app:mergeDebugAssets
-> Task :app:compressDebugAssets
 > Task :app:mergeDebugNativeLibs
+> Task :app:checkDebugDuplicateClasses
+> Task :app:parseDebugLocalResources
+> Task :app:mergeDebugResources
+> Task :app:stripDebugDebugSymbols
+> Task :app:mergeExtDexDebug
+> Task :app:mergeLibDexDebug
+> Task :app:processDebugResources
 
 > Task :app:stripDebugDebugSymbols
 Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, liblvguo_core.so. Run with --info option to learn more.
 
+> Task :app:validateSigningDebug
 > Task :app:writeDebugAppMetadata
 > Task :app:writeDebugSigningConfigVersions
-> Task :app:checkDebugDuplicateClasses
-> Task :app:mergeDebugResources
-> Task :app:validateSigningDebug
-> Task :app:mergeExtDexDebug
-> Task :app:mergeLibDexDebug
-> Task :app:processDebugResources
 > Task :app:compileDebugKotlin
-e: file:///tmp/upstream/app/src/main/java/me/rrmm/guoduo/ui/ConsolePane.kt:186:113 Unresolved reference 'PlayKey'.
-e: file:///tmp/upstream/app/src/main/java/me/rrmm/guoduo/ui/PlayerScreen.kt:180:95 Unresolved reference 'SideSafe'.
-e: file:///tmp/upstream/app/src/main/java/me/rrmm/guoduo/ui/PlayerScreen.kt:184:95 Unresolved reference 'SideSafe'.
-e: file:///tmp/upstream/app/src/main/java/me/rrmm/guoduo/ui/PlayerScreen.kt:284:95 Unresolved reference 'SideSafe'.
-e: file:///tmp/upstream/app/src/main/java/me/rrmm/guoduo/ui/PlayerScreen.kt:617:16 Cannot access 'held': it is private in 'me/rrmm/guoduo/player/PlayerHolder'.
-e: file:///tmp/upstream/app/src/main/java/me/rrmm/guoduo/ui/PlayerScreen.kt:847:40 Unresolved reference 'SideSafe'.
-e: file:///tmp/upstream/app/src/main/java/me/rrmm/guoduo/ui/PlayerScreen.kt:865:24 Unresolved reference 'SideSafe'.
-e: file:///tmp/upstream/app/src/main/java/me/rrmm/guoduo/ui/PlayerScreen.kt:930:96 Unresolved reference 'SideSafe'.
-e: file:///tmp/upstream/app/src/main/java/me/rrmm/guoduo/ui/PlayerScreen.kt:933:50 Unresolved reference 'SideSafe'.
-e: file:///tmp/upstream/app/src/main/java/me/rrmm/guoduo/ui/PlayerScreen.kt:934:114 Unresolved reference 'SideSafe'.
-e: file:///tmp/upstream/app/src/main/java/me/rrmm/guoduo/ui/PlayerScreen.kt:951:74 Unresolved reference 'SideSafe'.
-e: file:///tmp/upstream/app/src/main/java/me/rrmm/guoduo/ui/PlayerScreen.kt:1002:26 Unresolved reference 'videoSize'.
-e: file:///tmp/upstream/app/src/main/java/me/rrmm/guoduo/ui/PlayerScreen.kt:1002:26 Function 'component1()' is ambiguous for this expression: 
-fun <T> Array<out T>.component1(): T
-fun BooleanArray.component1(): Boolean
-fun ByteArray.component1(): Byte
-fun CharArray.component1(): Char
-fun DoubleArray.component1(): Double
-fun FloatArray.component1(): Float
-fun IntArray.component1(): Int
-fun LongArray.component1(): Long
-fun ShortArray.component1(): Short
-fun <T> List<T>.component1(): T
-fun <K, V> Map.Entry<K, V>.component1(): K
-fun UByteArray.component1(): UByte
-fun UIntArray.component1(): UInt
-fun ULongArray.component1(): ULong
-fun UShortArray.component1(): UShort.
-e: file:///tmp/upstream/app/src/main/java/me/rrmm/guoduo/ui/PlayerScreen.kt:1002:26 Function 'component2()' is ambiguous for this expression: 
-fun <T> Array<out T>.component2(): T
-fun BooleanArray.component2(): Boolean
-fun ByteArray.component2(): Byte
-fun CharArray.component2(): Char
-fun DoubleArray.component2(): Double
-fun FloatArray.component2(): Float
-fun IntArray.component2(): Int
-fun LongArray.component2(): Long
-fun ShortArray.component2(): Short
-fun <T> List<T>.component2(): T
-fun <K, V> Map.Entry<K, V>.component2(): V
-fun UByteArray.component2(): UByte
-fun UIntArray.component2(): UInt
-fun ULongArray.component2(): ULong
-fun UShortArray.component2(): UShort.
-e: file:///tmp/upstream/app/src/main/java/me/rrmm/guoduo/ui/PlayerScreen.kt:1005:75 'operator' modifier is required on 'FirNamedFunctionSymbol kotlin/compareTo' in 'compareTo'.
-e: file:///tmp/upstream/app/src/main/java/me/rrmm/guoduo/ui/PlayerScreen.kt:1018:26 Unresolved reference 'videoSize'.
-e: file:///tmp/upstream/app/src/main/java/me/rrmm/guoduo/ui/PlayerScreen.kt:1018:26 Function 'component1()' is ambiguous for this expression: 
-fun <T> Array<out T>.component1(): T
-fun BooleanArray.component1(): Boolean
-fun ByteArray.component1(): Byte
-fun CharArray.component1(): Char
-fun DoubleArray.component1(): Double
-fun FloatArray.component1(): Float
-fun IntArray.component1(): Int
-fun LongArray.component1(): Long
-fun ShortArray.component1(): Short
-fun <T> List<T>.component1(): T
-fun <K, V> Map.Entry<K, V>.component1(): K
-fun UByteArray.component1(): UByte
-fun UIntArray.component1(): UInt
-fun ULongArray.component1(): ULong
-fun UShortArray.component1(): UShort.
-e: file:///tmp/upstream/app/src/main/java/me/rrmm/guoduo/ui/PlayerScreen.kt:1018:26 Function 'component2()' is ambiguous for this expression: 
-fun <T> Array<out T>.component2(): T
-fun BooleanArray.component2(): Boolean
-fun ByteArray.component2(): Byte
-fun CharArray.component2(): Char
-fun DoubleArray.component2(): Double
-fun FloatArray.component2(): Float
-fun IntArray.component2(): Int
-fun LongArray.component2(): Long
-fun ShortArray.component2(): Short
-fun <T> List<T>.component2(): T
-fun <K, V> Map.Entry<K, V>.component2(): V
-fun UByteArray.component2(): UByte
-fun UIntArray.component2(): UInt
-fun ULongArray.component2(): ULong
-fun UShortArray.component2(): UShort.
-e: file:///tmp/upstream/app/src/main/java/me/rrmm/guoduo/ui/PlayerScreen.kt:1032:142 Unresolved reference 'PlayKey'.
-e: file:///tmp/upstream/app/src/main/java/me/rrmm/guoduo/ui/PlayerScreen.kt:1043:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///tmp/upstream/app/src/main/java/me/rrmm/guoduo/ui/PlayerScreen.kt:1065:5 This annotation is not applicable to target 'expression'.
-e: file:///tmp/upstream/app/src/main/java/me/rrmm/guoduo/ui/PlayerScreen.kt:1065:17 Unresolved reference 'get'.
-e: file:///tmp/upstream/app/src/main/java/me/rrmm/guoduo/ui/PlayerScreen.kt:1065:17 Variable expected.
-e: file:///tmp/upstream/app/src/main/java/me/rrmm/guoduo/ui/PlayerScreen.kt:1065:114 Syntax error: Expecting '}'.
+e: file:///tmp/upstream/app/src/main/java/me/rrmm/guoduo/ui/PlayerScreen.kt:616:16 Cannot access 'held': it is private in 'me/rrmm/guoduo/player/PlayerHolder'.
 
 > Task :app:compileDebugKotlin FAILED
 
@@ -362,6 +280,6 @@ You can use '--warning-mode all' to show the individual deprecation warnings and
 
 For more on this, please refer to https://docs.gradle.org/8.14/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
 
-BUILD FAILED in 2m 43s
+BUILD FAILED in 2m 37s
 29 actionable tasks: 29 executed
 Configuration cache entry stored.
