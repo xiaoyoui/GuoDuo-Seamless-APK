@@ -1,9 +1,10 @@
 import pathlib
+import re
 p = pathlib.Path("/tmp/upstream/app/src/main/java/me/rrmm/guoduo/player/PlayerHolder.kt")
 s = p.read_text(encoding="utf-8")
-old = "var held by mutableStateOf<HeldFrame?>(null); private set"
-new = "var held by mutableStateOf<HeldFrame?>(null)"
-assert old in s, "held decl not found"
-s = s.replace(old, new, 1)
-p.write_text(s, encoding="utf-8")
-print("PlayerHolder.kt held -> public OK")
+new, n = re.subn(r"(var held by mutableStateOf<HeldFrame\?>\(null\))(; private set)?", r"\1", s, count=1)
+if n == 0:
+    print("MISS: held decl not found (already ok?)")
+else:
+    p.write_text(new, encoding="utf-8")
+    print("PlayerHolder.kt held -> public OK")
