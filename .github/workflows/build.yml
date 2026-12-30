@@ -1,6 +1,6 @@
 name: build
 
-# 同步上游 2.3.0 并重建共存版（2.2.0 → 2.3.0）trigger: 2026-12-30
+# 同步上游 2.3.0 并重建共存版（2.2.0 → 2.3.0）trigger: 2026-12-30 build2
 on:
   push:
     paths:
@@ -42,13 +42,15 @@ jobs:
           "$SDKMGR" "build-tools;35.0.0" "build-tools;36.0.0" >/dev/null || "$SDKMGR" "build-tools;35.0.0" >/dev/null
       - name: Clone upstream + overlay patched files + patch PlayerScreen + held public
         run: |
-          set +e
+          set -e
           git clone https://github.com/81199000/GuoDuo-Android.git /tmp/upstream
           # 上游 2.3.0（docs(README): 首页精简，下载和安装步骤前置）
           git -C /tmp/upstream checkout 62cbd1a91c89dc4fa587f0f93447d947686bc64c
           cp -r "$GITHUB_WORKSPACE/patched/." /tmp/upstream/
           python3 "$GITHUB_WORKSPACE/apply_player.py"
           python3 "$GITHUB_WORKSPACE/fix_holder.py"
+          # 确认 held 已公开（compile 需要）
+          grep -n "var held by mutableStateOf" /tmp/upstream/app/src/main/java/me/rrmm/guoduo/player/PlayerHolder.kt
       - name: Build debug APK
         if: success()
         run: |
