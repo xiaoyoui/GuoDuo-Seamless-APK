@@ -1,6 +1,6 @@
 name: build
 
-# 同步上游 2.3.0 并重建共存版（2.2.0 → 2.3.0）trigger: 2026-12-30 build2
+# 同步上游 2.3.0 并重建共存版（2.2.0 → 2.3.0）trigger: 2026-12-30 build3
 on:
   push:
     paths:
