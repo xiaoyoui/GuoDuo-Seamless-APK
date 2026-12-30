@@ -43,11 +43,12 @@ rep("    onBack: () -> Unit, onDetail: () -> Unit, onEpisodes: () -> Unit, topBa
     "    onBack: () -> Unit, onDetail: () -> Unit, onEpisodes: () -> Unit, topBar: (@Composable () -> Unit)?,\n    onNext: () -> Unit = {}, onPrevious: () -> Unit = {},\n) {")
 rep("VerticalPager(state = pager, modifier = Modifier.fillMaxSize(), key = { items[it].key }, beyondViewportPageCount = 1, userScrollEnabled = !ui.twoFingers) { page ->",
     "// 翻页不再跟手拖：集与集之间瞬间切换，避免拖动时把下一页封面滑出来\n        VerticalPager(state = pager, modifier = Modifier.fillMaxSize(), key = { items[it].key }, beyondViewportPageCount = 1, userScrollEnabled = false) { page ->")
-rep("                VideoPage(item, ui, console, onBack, onDetail, onEpisodes)",
-    "                VideoPage(item, ui, console, onBack, onDetail, onEpisodes, onNext, onPrevious)")
+# 2.3.0 给 VideoPage 加了 infoHeight（弹幕避让剧名区）：锚点带上它
+rep("                VideoPage(item, ui, console, infoHeight, onBack, onDetail, onEpisodes)",
+    "                VideoPage(item, ui, console, infoHeight, onBack, onDetail, onEpisodes, onNext, onPrevious)")
 
-rep("private fun VideoPage(item: PlayItem, ui: PlayerUi, console: Boolean, onBack: () -> Unit, onDetail: () -> Unit, onEpisodes: () -> Unit) {",
-    "private fun VideoPage(item: PlayItem, ui: PlayerUi, console: Boolean, onBack: () -> Unit, onDetail: () -> Unit, onEpisodes: () -> Unit, onNext: () -> Unit = {}, onPrevious: () -> Unit = {}) {")
+rep("private fun VideoPage(item: PlayItem, ui: PlayerUi, console: Boolean, infoHeight: Int, onBack: () -> Unit, onDetail: () -> Unit, onEpisodes: () -> Unit) {",
+    "private fun VideoPage(item: PlayItem, ui: PlayerUi, console: Boolean, infoHeight: Int, onBack: () -> Unit, onDetail: () -> Unit, onEpisodes: () -> Unit, onNext: () -> Unit = {}, onPrevious: () -> Unit = {}) {")
 rep("    val episodes by rememberUpdatedState(onEpisodes)\n    BoxWithConstraints(",
     "    val episodes by rememberUpdatedState(onEpisodes)\n    val nextEp by rememberUpdatedState(onNext)\n    val prevEp by rememberUpdatedState(onPrevious)\n    BoxWithConstraints(")
 rep("                    onSeekEnd = { ui.seekEnd(it) },\n                    onTwoSwipe = {",
